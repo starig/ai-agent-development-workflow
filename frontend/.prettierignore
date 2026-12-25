@@ -1,0 +1,6 @@
+dist
+pnpm-lock.yaml
+src/api/generated.ts
+test-results
+playwright-report
+node_modules
