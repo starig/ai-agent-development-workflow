@@ -72,6 +72,6 @@ jobs:
           make setup
           pnpm --dir frontend exec playwright install-deps chromium
           make dev
-          make test-e2e test-mcp-live
+          make test-e2e test-mcp-live check-logs
       - if: always() && matrix.suite == 'integration'
         run: make stop

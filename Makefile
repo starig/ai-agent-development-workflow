@@ -3,7 +3,7 @@ export PATH := $(PATH):$(CURDIR)/.tools/bin:/Applications/Docker.app/Contents/Re
 
 .PHONY: setup dev stop seed verify evaluate build check-contracts format
 .PHONY: lint lint-backend lint-mcp lint-frontend typecheck typecheck-backend typecheck-mcp typecheck-frontend
-.PHONY: test test-backend test-mcp test-frontend test-e2e test-mcp-live
+.PHONY: check-logs test test-backend test-mcp test-frontend test-e2e test-mcp-live
 
 setup:
 	./scripts/setup.sh
@@ -69,6 +69,9 @@ test-mcp-live:
 
 build:
 	pnpm --dir frontend build
+
+check-logs:
+	./scripts/check-logs.sh
 
 check-contracts:
 	./scripts/check-contracts.sh
