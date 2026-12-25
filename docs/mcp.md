@@ -3,12 +3,12 @@
 Start the [local application](../README.md#running-locally). From the repository root, register the server in the client you use. The absolute project path also works when the client launches from a nested directory.
 
 ```sh
-uv sync --locked --directory mcp-server
-codex mcp add messagekit -- uv --directory "$PWD/mcp-server" run --locked messagekit-mcp
-claude mcp add --transport stdio messagekit -- uv --directory "$PWD/mcp-server" run --locked messagekit-mcp
+make setup
+codex mcp add messagekit -- "$PWD/mcp-server/.venv/bin/messagekit-mcp"
+claude mcp add --transport stdio messagekit -- "$PWD/mcp-server/.venv/bin/messagekit-mcp"
 ```
 
-Check the entry with `codex mcp list` or `claude mcp list` and reopen the session. To remove it use `codex mcp remove messagekit` or `claude mcp remove messagekit`. To run the stdio process directly use `uv --directory mcp-server run --locked messagekit-mcp`. It waits for protocol frames. For a different API origin, pass `--env API_URL=http://127.0.0.1:8001` before the server name in the add command. The default origin is `http://127.0.0.1:8000`. Set `MCP_TIMEOUT_SECONDS` for the HTTP timeout (default 10). No database connection or provider key is needed.
+Check the entry with `codex mcp list` or `claude mcp list` and reopen the session. To remove it use `codex mcp remove messagekit` or `claude mcp remove messagekit`. To run the stdio process directly use `mcp-server/.venv/bin/messagekit-mcp`. It waits for protocol frames. For a different API origin, pass `--env API_URL=http://127.0.0.1:8001` before the server name in the add command. The default origin is `http://127.0.0.1:8000`. Set `MCP_TIMEOUT_SECONDS` for the HTTP timeout (default 10). No database connection or provider key is needed.
 
 ## Try a request
 
@@ -21,4 +21,13 @@ Check the entry with `codex mcp list` or `claude mcp list` and reopen the sessio
 
 Use the returned UUID. Read the record with `get_template` before modifying it. Send `update_template` the template_id, observed version and a changes object. Both `submit_template_for_review` and `archive_template` take template_id and version. Archiving is terminal. After a timeout, inspect the record before retrying. After a conflict, reconcile the latest version with local edits.
 
-`make test-mcp` runs the adapter tests. Run `uv --directory mcp-server run --locked python tests/live_smoke.py` only against disposable data because it exercises writes. The [REST contract](api.md) documents the remaining actions available in the browser or API.
+`make test-mcp` runs the adapter tests. Run `make test-mcp-live` only against disposable data because it exercises writes. The [REST contract](api.md) documents the remaining actions available in the browser or API.
+
+## Container transport
+
+With the stack running, build the optional profile once and launch the same stdio entry point. Disable TTY allocation to preserve protocol framing.
+
+```sh
+docker compose --profile tools build mcp
+docker compose run --rm -T --no-deps mcp
+```
