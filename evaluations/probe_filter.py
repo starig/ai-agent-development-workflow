@@ -16,9 +16,7 @@ def seed(client: TestClient, prefix: str) -> None:
 def test_both_values(client: TestClient) -> None:
     seed(client, "both_")
     for value, total in [(True, 3), (False, 1)]:
-        page = client.get(
-            COLLECTION, params={"q": "both_", "has_variables": value}
-        ).json()
+        page = client.get(COLLECTION, params={"q": "both_", "has_variables": value}).json()
         assert page["total"] == total
         assert all(bool(item["variables"]) == value for item in page["items"])
 

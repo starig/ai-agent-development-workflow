@@ -1,0 +1,77 @@
+name: MessageKit
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: messagekit_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - "127.0.0.1:5432:5432"
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d messagekit_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5432/messagekit_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.13"
+          enable-cache: true
+      - run: ./scripts/check-index.sh
+      - run: make lint-backend typecheck-backend test-backend
+
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [mcp, frontend, contracts, integration]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: matrix.suite != 'frontend'
+        with:
+          version: "0.14.0"
+          python-version: "3.13"
+          enable-cache: true
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        if: matrix.suite != 'mcp'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.suite != 'mcp'
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - if: matrix.suite == 'frontend' || matrix.suite == 'contracts'
+        run: pnpm --dir frontend install --frozen-lockfile
+      - if: matrix.suite == 'mcp'
+        run: make lint-mcp typecheck-mcp test-mcp
+      - if: matrix.suite == 'frontend'
+        run: make lint-frontend typecheck-frontend test-frontend build
+      - if: matrix.suite == 'contracts'
+        run: make check-contracts
+      - if: matrix.suite == 'integration'
+        run: |
+          make setup
+          pnpm --dir frontend exec playwright install-deps chromium
+          make dev
+          make test-e2e test-mcp-live
+      - if: always() && matrix.suite == 'integration'
+        run: make stop

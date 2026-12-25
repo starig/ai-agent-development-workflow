@@ -1,9 +1,10 @@
 FROM python:3.13-slim
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 
-RUN pip install --no-cache-dir uv==0.14.0 && useradd --create-home messagekit
+RUN useradd --create-home messagekit
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-cache
 COPY src src

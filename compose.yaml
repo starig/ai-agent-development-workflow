@@ -1,0 +1,67 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: messagekit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make setup first}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/test.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "messagekit"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD}@db:5432/messagekit
+      AUTO_SEED: ${AUTO_SEED:-true}
+    command:
+      - sh
+      - -ec
+      - |
+        alembic upgrade head
+        if [ "$$AUTO_SEED" = true ]; then python -m messagekit.seed --if-empty; fi
+        exec uvicorn messagekit.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 4s
+      timeout: 5s
+      retries: 15
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 4s
+      timeout: 3s
+      retries: 10
+
+  mcp:
+    profiles: ["tools"]
+    build: ./mcp-server
+    depends_on:
+      backend:
+        condition: service_healthy
+    stdin_open: true
+    environment:
+      API_URL: http://backend:8000
+      MCP_TIMEOUT_SECONDS: ${MCP_TIMEOUT_SECONDS:-10}
+
+volumes:
+  database:

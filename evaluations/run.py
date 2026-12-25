@@ -51,9 +51,7 @@ def disposable_database() -> Iterator[str]:
 
 
 def evaluate(task: str, revision: str) -> int:
-    commit = output(
-        "git", "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"
-    )
+    commit = output("git", "rev-parse", "--verify", "--end-of-options", revision + "^{commit}")
     print(f"Probing {task} at {commit}", flush=True)
     archive = subprocess.check_output(["git", "archive", commit, "backend"])
     with tempfile.TemporaryDirectory() as directory:
