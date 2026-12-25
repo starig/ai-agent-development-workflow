@@ -2,6 +2,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+export PATH="$PATH:$PWD/.tools/bin"
+if ! command -v uv >/dev/null; then
+  python3 -m venv .tools
+  .tools/bin/python -m pip install uv==0.14.0
+fi
+
 python3 - <<'PY'
 import os
 import secrets

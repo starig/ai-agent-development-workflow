@@ -4,6 +4,7 @@
 !.env.example
 *.local
 .venv/
+.tools/
 __pycache__/
 *.py[cod]
 *.egg-info/

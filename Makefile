@@ -1,3 +1,6 @@
+# Prefer installed tools. Docker Desktop may expose its CLI only inside the app.
+export PATH := $(PATH):$(CURDIR)/.tools/bin:/Applications/Docker.app/Contents/Resources/bin:/Applications/Docker.app/Contents/Resources/cli-plugins
+
 .PHONY: setup dev stop seed verify evaluate build check-contracts format
 .PHONY: lint lint-backend lint-mcp lint-frontend typecheck typecheck-backend typecheck-mcp typecheck-frontend
 .PHONY: test test-backend test-mcp test-frontend test-e2e test-mcp-live
@@ -6,12 +9,12 @@ setup:
 	./scripts/setup.sh
 
 dev:
-	docker compose up --build --wait
+	env docker compose up --build --wait
 	@echo "Dashboard http://$$(docker compose port frontend 80)"
 	@echo "REST docs http://$$(docker compose port backend 8000)/docs"
 
 stop:
-	docker compose down
+	env docker compose down
 
 seed:
 	./scripts/seed.sh
@@ -21,8 +24,8 @@ lint: lint-backend lint-mcp lint-frontend
 
 lint-backend:
 	cd backend && uv run --locked ruff check && uv run --locked ruff format --check
-	uv run --directory backend --locked ruff check ../evaluations
-	uv run --directory backend --locked ruff format --check ../evaluations
+	env uv run --directory backend --locked ruff check ../evaluations
+	env uv run --directory backend --locked ruff format --check ../evaluations
 
 lint-mcp:
 	cd mcp-server && uv run --locked ruff check && uv run --locked ruff format --check
