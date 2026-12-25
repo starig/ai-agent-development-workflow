@@ -99,11 +99,10 @@ def create_server(client: TemplateClient) -> MessageKitServer:
     @server.tool(annotations=MODIFY)
     async def update_template(template_id: UUID, version: Version, changes: Changes) -> Template:
         """Edit a draft at the observed version. Pass only changed fields, never null."""
-        fields = changes.model_dump(exclude_unset=True)
-        if not fields or None in fields.values():
-            raise PublicError("Supply at least one changed field and omit null fields.")
+        if not changes:
+            raise PublicError("Supply at least one changed field.")
         return await client.request(
-            "PATCH", f"/{template_id}", Template, payload={"version": version, **fields}
+            "PATCH", f"/{template_id}", Template, payload={"version": version, **changes}
         )
 
     @server.tool(annotations=READ)

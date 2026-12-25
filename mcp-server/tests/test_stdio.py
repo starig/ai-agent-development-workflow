@@ -1,6 +1,20 @@
 import asyncio
 
+from jsonschema import Draft202012Validator
+
 from .live_smoke import connect
+
+
+async def test_discovered_update_schema_requires_non_null_changes() -> None:
+    async with asyncio.timeout(30), connect("http://127.0.0.1:8000") as session:
+        tools = (await session.list_tools()).tools
+        update = next(tool for tool in tools if tool.name == "update_template")
+        validator = Draft202012Validator(update.inputSchema)
+        reference = {"template_id": "907b1015-16e8-47b6-9f69-4db2c7284267", "version": 1}
+        validator.validate({**reference, "changes": {"body": "Hi {{name}}"}})
+        assert not validator.is_valid({**reference, "changes": {}})
+        for field in ("name", "category", "language", "body"):
+            assert not validator.is_valid({**reference, "changes": {field: None}})
 
 
 async def test_client_discovers_tools_and_executes_search() -> None:

@@ -1,12 +1,13 @@
-"""Run against a disposable backend. Leaves one uniquely named template in review."""
+"""Run against a disposable backend. Remove the smoke template after a successful run."""
 
 import asyncio
 import sysconfig
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import httpx
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
@@ -34,8 +35,22 @@ async def connect(origin: str) -> AsyncIterator[ClientSession]:
         yield session
 
 
+async def remove_sample(settings: Settings, identifier: UUID, version: int) -> None:
+    # Review decisions, revision and draft deletion are deliberately REST-only.
+    path = f"{str(settings.api_url).rstrip('/')}/api/v1/templates/{identifier}"
+    async with httpx.AsyncClient(timeout=settings.mcp_timeout_seconds, trust_env=False) as client:
+        for action in ("demo/reject", "revise"):
+            response = await client.post(f"{path}/{action}", json={"version": version})
+            response.raise_for_status()
+            version = response.json()["version"]
+        deleted = await client.delete(path, params={"version": version})
+        deleted.raise_for_status()
+        assert deleted.status_code == 204
+
+
 async def smoke() -> None:
-    async with connect(str(Settings().api_url)) as session:
+    settings = Settings()
+    async with connect(str(settings.api_url)) as session:
 
         async def call(tool: str, **arguments: object) -> dict[str, object]:
             result = await session.call_tool(tool, arguments)
@@ -64,7 +79,10 @@ async def smoke() -> None:
         events = (await call("get_template_activity", template_id=identifier))["items"]
         assert isinstance(events, list)
         assert [event["action"] for event in events] == ["SUBMITTED", "UPDATED", "CREATED"]
-        print(f"Verified all eight tools over stdio against MessageKit. Left {name} in review.")
+        assert submitted["id"] == identifier and submitted["name"] == name
+        assert isinstance(submitted["version"], int)
+        await remove_sample(settings, UUID(str(identifier)), submitted["version"])
+        print(f"Verified all eight tools over stdio against MessageKit. Removed {name}.")
 
 
 if __name__ == "__main__":

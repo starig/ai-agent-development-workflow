@@ -1,10 +1,10 @@
 """Wire projections checked against the committed API contract in tests/test_contract.py."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypedDict
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, with_config
 
 Category = Literal["MARKETING", "UTILITY", "AUTHENTICATION"]
 Status = Literal["DRAFT", "IN_REVIEW", "APPROVED", "REJECTED", "ARCHIVED"]
@@ -14,12 +14,12 @@ Body = Annotated[str, Field(min_length=1, max_length=4096, pattern=r"^[^\x00]*$"
 Version = Annotated[int, Field(ge=1, strict=True, description="Version from the latest read")]
 
 
-class Changes(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: Name | None = None
-    category: Category | None = None
-    language: Language | None = None
-    body: Body | None = None
+@with_config(ConfigDict(extra="forbid", json_schema_extra={"minProperties": 1}))
+class Changes(TypedDict, total=False):
+    name: Name
+    category: Category
+    language: Language
+    body: Body
 
 
 class Template(BaseModel):
