@@ -61,17 +61,27 @@ function Conversation({ message }: { message: string }) {
   );
 }
 
-export function Preview({ body, saved }: { body: string; saved?: Template }) {
+export function Preview({
+  body,
+  saved,
+  reload,
+}: {
+  body: string;
+  saved?: Template;
+  reload: () => void;
+}) {
   const [samples, setSamples] = useState(new Map<string, string>());
   const names = variables(body);
   const values = Object.fromEntries(
     names.map((name) => [name, samples.get(name) ?? ""]),
   );
   const complete = Object.values(values).every((value) => value.trim());
+  const message = renderMessage(body, samples);
+  const compareSaved = Boolean(saved && saved.body === body && complete);
   const preview = useQuery({
     queryKey: ["preview", saved?.id, saved?.version, values],
     queryFn: () => api.preview(saved!.id, values),
-    enabled: Boolean(saved && saved.body === body && complete),
+    enabled: compareSaved,
     gcTime: 0,
   });
   return (
@@ -80,13 +90,26 @@ export function Preview({ body, saved }: { body: string; saved?: Template }) {
         <Eye size={18} className="text-muted" />
         Live preview
       </h2>
-      <Conversation
-        message={
-          (saved?.body === body ? preview.data?.rendered : undefined) ??
-          renderMessage(body, samples)
-        }
-      />
-      {preview.error && (
+      <Conversation message={message} />
+      {compareSaved && preview.data && preview.data.rendered !== message && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-950"
+        >
+          The saved preview differs from this editor. Reloading discards local
+          changes.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2 block"
+            onClick={reload}
+          >
+            Reload latest
+          </Button>
+        </div>
+      )}
+      {compareSaved && preview.error && (
         <p role="alert" className="text-red-700">
           Server preview unavailable. Showing local text.{" "}
           <button

@@ -180,81 +180,84 @@ function Editor({
         <ArrowLeft size={15} />
         Templates
       </Link>
-      <form
-        onSubmit={form.handleSubmit((draft) => {
-          if (editable && !write.isPending) write.mutate({ draft });
-        })}
-      >
-        <header className="mb-7 flex flex-wrap items-center justify-between gap-5">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="wrap-anywhere">
-              {saved ? saved.name : "Create template"}
-            </h1>
-            <StatusBadge status={status} />
-          </div>
-          {!showActivity && (
-            <div className="flex flex-wrap gap-2">
-              {saved &&
-                ["DRAFT", "REJECTED", "APPROVED"].includes(status) &&
-                actionButton("archive", true)}
-              {editable && (
-                <>
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    disabled={write.isPending || Boolean(saved && !isDirty)}
-                  >
-                    Save draft
-                  </Button>
-                  {actionButton("submit")}
-                </>
-              )}
-              {status === "IN_REVIEW" && (
-                <>
-                  {actionButton("demo/reject", true)}
-                  {actionButton("demo/approve")}
-                </>
-              )}
-              {status === "REJECTED" && actionButton("revise")}
-            </div>
-          )}
-        </header>
-        {saved && (
-          <div className="mb-6 flex gap-6 border-b">
-            <button
-              type="button"
-              className="tab"
-              aria-pressed={!showActivity}
-              onClick={() => setParams({}, { replace: true })}
-            >
-              <FileText size={16} />
-              Content
-            </button>
-            <button
-              type="button"
-              className="tab"
-              aria-pressed={showActivity}
-              onClick={() => setParams({ view: "activity" }, { replace: true })}
-            >
-              <History size={16} />
-              Activity
-            </button>
+      <header className="mb-7 flex flex-wrap items-center justify-between gap-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="wrap-anywhere">
+            {saved ? saved.name : "Create template"}
+          </h1>
+          <StatusBadge status={status} />
+        </div>
+        {!showActivity && (
+          <div className="flex flex-wrap gap-2">
+            {saved &&
+              ["DRAFT", "REJECTED", "APPROVED"].includes(status) &&
+              actionButton("archive", true)}
+            {editable && (
+              <>
+                <Button
+                  type="submit"
+                  form="draft-fields"
+                  variant="outline"
+                  disabled={write.isPending || Boolean(saved && !isDirty)}
+                >
+                  Save draft
+                </Button>
+                {actionButton("submit")}
+              </>
+            )}
+            {status === "IN_REVIEW" && (
+              <>
+                {actionButton("demo/reject", true)}
+                {actionButton("demo/approve")}
+              </>
+            )}
+            {status === "REJECTED" && actionButton("revise")}
           </div>
         )}
-        {write.error && <WriteError error={write.error} reload={reload} />}
-        <div className="grid items-start gap-7 md:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)] xl:gap-10">
-          {showActivity ? (
-            <Activity templateId={saved.id} />
-          ) : (
+      </header>
+      {saved && (
+        <div className="mb-6 flex gap-6 border-b">
+          <button
+            type="button"
+            className="tab"
+            aria-pressed={!showActivity}
+            onClick={() => setParams({}, { replace: true })}
+          >
+            <FileText size={16} />
+            Content
+          </button>
+          <button
+            type="button"
+            className="tab"
+            aria-pressed={showActivity}
+            onClick={() => setParams({ view: "activity" }, { replace: true })}
+          >
+            <History size={16} />
+            Activity
+          </button>
+        </div>
+      )}
+      {write.error && <WriteError error={write.error} reload={reload} />}
+      <div className="grid items-start gap-7 md:grid-cols-[minmax(0,1.3fr)_minmax(300px,1fr)] xl:gap-10">
+        {showActivity ? (
+          <Activity templateId={saved.id} />
+        ) : (
+          <form
+            id="draft-fields"
+            className="min-w-0"
+            onSubmit={form.handleSubmit((draft) => {
+              if (editable && !write.isPending) write.mutate({ draft });
+            })}
+          >
             <DraftFields
               form={form}
               body={body}
               disabled={!editable || write.isPending}
             />
-          )}
-          <Preview body={body} saved={saved} />
-        </div>
-      </form>
+          </form>
+        )}
+        <Preview body={body} saved={saved} reload={reload} />
+      </div>
       {confirm?.action && (
         <Confirm
           title={actions[confirm.action].label + "?"}

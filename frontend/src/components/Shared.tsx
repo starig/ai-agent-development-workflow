@@ -64,7 +64,7 @@ export function Failure({ error, retry }: { error: Error; retry: () => void }) {
       <AlertTriangle className="text-amber-600" />
       <h2>Couldn’t load this view</h2>
       <p className="text-muted">{error.message}</p>
-      <Button variant="outline" onClick={retry}>
+      <Button type="button" variant="outline" onClick={retry}>
         <RefreshCw />
         Retry
       </Button>

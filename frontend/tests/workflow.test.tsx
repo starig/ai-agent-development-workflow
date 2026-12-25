@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, it, expect, vi } from "vitest";
 import type { Template } from "@/domain";
+import { toast } from "sonner";
 import { routes } from "@/routes";
 
 const template: Template = {
@@ -189,5 +190,96 @@ describe("template management", () => {
     expect(
       await screen.findByText(/Draft saved. Check submission status/),
     ).toBeVisible();
+  });
+});
+
+describe("review regressions", () => {
+  it("retries activity without saving pending edits", async () => {
+    let attempts = 0;
+    const { user, fetcher } = mount("/templates/" + template.id, (request) => {
+      if (request.url.endsWith("/activity")) {
+        if (++attempts === 1) throw new Error("Offline");
+        return Response.json([]);
+      }
+      return Response.json(template);
+    });
+    const body = await screen.findByLabelText("Message body");
+    await user.clear(body);
+    await user.type(body, "Unsaved message");
+    await user.click(screen.getByRole("button", { name: "Activity" }));
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    await screen.findByRole("heading", { name: "Activity history" });
+    await user.click(screen.getByRole("button", { name: "Content" }));
+    expect(fetcher.mock.calls.map(([request]) => request.method)).toEqual([
+      "GET",
+      "GET",
+      "GET",
+    ]);
+    expect(screen.getByLabelText("Message body")).toHaveValue(
+      "Unsaved message",
+    );
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  });
+
+  it("previews the visible body when a newer version has the same placeholders", async () => {
+    let current = template;
+    const { user, fetcher } = mount("/templates/" + template.id, (request) => {
+      if (request.url.endsWith("/preview")) {
+        current = { ...template, body: "Goodbye {{name}}!", version: 4 };
+        return Response.json({ rendered: "Goodbye Ada!" });
+      }
+      return Response.json(current);
+    });
+    const name = await screen.findByRole("textbox", { name: /Template name/ });
+    await user.type(name, "_edited");
+    await user.click(screen.getByLabelText("name"));
+    await user.paste("Ada");
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await user.tab();
+    expect(
+      screen.getByRole("region", { name: "Message preview" }),
+    ).toHaveTextContent("Hi Ada!");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "saved preview differs",
+    );
+    expect(name).toHaveValue(template.name + "_edited");
+    expect(screen.getByLabelText("Message body")).toHaveValue(template.body);
+    await user.click(screen.getByRole("button", { name: "Reload latest" }));
+    expect(await screen.findByDisplayValue(current.body)).toBeVisible();
+    expect(fetcher.mock.calls.map(([request]) => request.method)).toEqual([
+      "GET",
+      "POST",
+      "GET",
+    ]);
+  });
+
+  it("treats an empty 503 response as a failed deletion", async () => {
+    const success = vi.spyOn(toast, "success");
+    const { user } = mount("/", (request) =>
+      request.method === "DELETE"
+        ? new Response(null, {
+            status: 503,
+            headers: { "Content-Length": "0" },
+          })
+        : Response.json(page),
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Actions for " + template.name,
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Delete draft" }),
+    );
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Delete draft",
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unexpected response",
+    );
+    expect(success).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: template.name })).toBeVisible();
   });
 });

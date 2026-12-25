@@ -24,20 +24,21 @@ export class ApiError extends Error {
 }
 async function unwrap<Result>(
   promise: Promise<{
+    response: Response;
     data?: Result;
     error?: components["schemas"]["ErrorResponse"];
   }>,
 ) {
-  const { data, error } = await promise.catch((cause: unknown) => {
+  const { data, error, response } = await promise.catch((cause: unknown) => {
     throw new Error(
       "Could not reach MessageKit. Check the server connection.",
       { cause },
     );
   });
-  if (error)
+  if (!response.ok || error)
     throw new ApiError(
-      error.error?.code ?? "unknown",
-      error.error?.message ?? "Unexpected response from MessageKit.",
+      error?.error?.code ?? "unknown",
+      error?.error?.message ?? "Unexpected response from MessageKit.",
     );
   return data as Result;
 }

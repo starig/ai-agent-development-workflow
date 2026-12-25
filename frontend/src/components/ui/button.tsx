@@ -35,6 +35,7 @@ export function Button({
   const Component = asChild ? Slot : "button";
   return (
     <Component
+      type={asChild ? undefined : "button"}
       data-slot="button"
       className={cn(variants({ variant, size }), className)}
       {...props}
